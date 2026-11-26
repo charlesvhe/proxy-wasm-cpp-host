@@ -241,6 +241,18 @@ inline WasmResult proxy_redis_init(const char *service_ptr, size_t service_size,
                                               WS(password_size), WS(timeout_milliseconds)));
 }
 
+// Higress PG ABI, for native host tests and future C++ consumers.
+inline WasmResult proxy_pg_init(const char *service, size_t service_size, const uint8_t *config,
+                                size_t config_size, uint32_t *client) {
+  return wordToWasmResult(
+      exports::pg_init(WR(service), WS(service_size), WR(config), WS(config_size), WR(client)));
+}
+inline WasmResult proxy_pg_call(uint32_t client, const uint8_t *request, size_t request_size,
+                                uint32_t timeout_ms, uint32_t *token) {
+  return wordToWasmResult(
+      exports::pg_call(WS(client), WR(request), WS(request_size), WS(timeout_ms), WR(token)));
+}
+
 // gRPC
 // Returns token, used in gRPC callbacks (onGrpc...)
 inline WasmResult proxy_grpc_call(const char *service_ptr, size_t service_size,

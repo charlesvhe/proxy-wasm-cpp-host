@@ -298,6 +298,15 @@ public:
     return unimplemented();
   }
 
+  // Higress PostgreSQL extension. The originating context owns each call.
+  virtual WasmResult pgInit(std::string_view, std::string_view, uint32_t *) {
+    return unimplemented();
+  }
+  virtual WasmResult pgCall(uint32_t, std::string_view, uint32_t, uint32_t *) {
+    return unimplemented();
+  }
+  void onPgCallResponse(uint32_t token, uint32_t status, uint32_t response_size);
+
   // gRPC
   WasmResult grpcCall(std::string_view /* grpc_service */, std::string_view /* service_name */,
                       std::string_view /* method_name */, const Pairs & /* initial_metadata */,

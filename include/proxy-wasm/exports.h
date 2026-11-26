@@ -111,6 +111,9 @@ Word redis_init(Word service_ptr, Word service_size, Word username_ptr, Word use
                 Word passowrd_ptr, Word password_size, Word timeout_milliseconds);
 Word redis_call(Word service_ptr, Word service_size, Word query_ptr, Word query_size,
                 Word token_ptr);
+Word pg_init(Word service_ptr, Word service_size, Word config_ptr, Word config_size,
+             Word client_ptr);
+Word pg_call(Word client_id, Word request_ptr, Word request_size, Word timeout_ms, Word token_ptr);
 Word define_metric(Word metric_type, Word name_ptr, Word name_size, Word metric_id_ptr);
 Word increment_metric(Word metric_id, int64_t offset);
 Word record_metric(Word metric_id, uint64_t value);
@@ -201,9 +204,10 @@ Word wasi_unstable_path_filestat_get(Word fd, Word flags, Word path, Word path_l
                                       _f(increment_metric) _f(record_metric) _f(get_metric)        \
                                           _f(set_effective_context) _f(done)                       \
                                               _f(call_foreign_function) _f(redis_init)             \
-                                                _f(redis_call) _f(get_upstream_hosts)              \
-                                                  _f(inject_encoded_data_to_filter_chain)          \
-                                                    _f(set_upstream_override_host)
+                                                  _f(redis_call) _f(pg_init) _f(pg_call)           \
+                                                      _f(get_upstream_hosts)                       \
+                                                          _f(inject_encoded_data_to_filter_chain)  \
+                                                              _f(set_upstream_override_host)
 
 #define FOR_ALL_HOST_FUNCTIONS_ABI_SPECIFIC(_f)                                                    \
   _f(get_configuration) _f(continue_request) _f(continue_response) _f(clear_route_cache)           \

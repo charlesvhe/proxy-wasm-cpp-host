@@ -33,6 +33,8 @@ namespace internal {
 using WasmResult = internal::WasmResult;
 using WasmHeaderMapType = internal::WasmHeaderMapType;
 using WasmBufferType = internal::WasmBufferType;
+// Higress extension without changing the external C++ plugin SDK.
+constexpr WasmBufferType kPgCallResponseBuffer = static_cast<WasmBufferType>(10);
 using WasmBufferFlags = internal::WasmBufferFlags;
 using WasmStreamType = internal::WasmStreamType;
 

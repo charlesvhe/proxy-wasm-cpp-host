@@ -129,6 +129,12 @@ void NullPlugin::getFunction(std::string_view function_name, WasmCallVoid<3> *f)
 
 void NullPlugin::getFunction(std::string_view function_name, WasmCallVoid<4> *f) {
   auto *plugin = this;
+  // The external C++ plugin SDK has no PG callback yet. Keep existing NullVm
+  // plugins working without an error log; pg_call rejects a missing callback.
+  if (function_name == "proxy_on_pg_call_response") {
+    *f = nullptr;
+    return;
+  }
   if (function_name == "proxy_on_redis_call_response") {
     *f = [plugin](ContextBase *context, Word context_id, Word token, Word status,
                   Word response_size) {

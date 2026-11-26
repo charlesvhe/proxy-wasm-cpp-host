@@ -437,6 +437,14 @@ void ContextBase::onRedisCallResponse(uint32_t token, uint32_t status, uint32_t 
   wasm_->on_redis_call_response_(this, id_, token, status, response_size);
 }
 
+void ContextBase::onPgCallResponse(uint32_t token, uint32_t status, uint32_t response_size) {
+  if (isFailed() || !wasm_->on_pg_call_response_) {
+    return;
+  }
+  DeferAfterCallActions actions(this);
+  wasm_->on_pg_call_response_(this, id_, token, status, response_size);
+}
+
 void ContextBase::onQueueReady(uint32_t token) {
   if (!isFailed() && wasm_->on_queue_ready_) {
     DeferAfterCallActions actions(this);

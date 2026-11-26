@@ -193,9 +193,10 @@ public:
     GrpcCall = 1,
     GrpcStream = 2,
     RedisCall = 3,
+    PgCall = 4,
   };
-  static const uint32_t kCalloutTypeMask = 0x3;  // Enough to cover the 3 types.
-  static const uint32_t kCalloutIncrement = 0x4; // Enough to cover the 3 types.
+  static const uint32_t kCalloutTypeMask = 0x7; // Five callout types, including PostgreSQL.
+  static const uint32_t kCalloutIncrement = 0x8;
   bool isHttpCallId(uint32_t callout_id) {
     return (callout_id & kCalloutTypeMask) == static_cast<uint32_t>(CalloutType::HttpCall);
   }
@@ -208,6 +209,23 @@ public:
   bool isRedisCallId(uint32_t callout_id) {
     return (callout_id & kCalloutTypeMask) == static_cast<uint32_t>(CalloutType::RedisCall);
   }
+  bool isPgCallId(uint32_t id) {
+    return (id & kCalloutTypeMask) == static_cast<uint32_t>(CalloutType::PgCall);
+  }
+  uint32_t nextPgCallId() {
+    // Skip all in-flight IDs when the opaque counter wraps.
+    for (size_t attempts = 0; attempts <= active_pg_call_ids_.size(); ++attempts) {
+      next_pg_call_id_ = next_pg_call_id_ > UINT32_MAX - kCalloutIncrement
+                             ? static_cast<uint32_t>(CalloutType::PgCall)
+                             : next_pg_call_id_ + kCalloutIncrement;
+      if (active_pg_call_ids_.insert(next_pg_call_id_).second) {
+        return next_pg_call_id_;
+      }
+    }
+    return 0;
+  }
+  void releasePgCallId(uint32_t id) { active_pg_call_ids_.erase(id); }
+  bool hasPgCallResponse() const { return static_cast<bool>(on_pg_call_response_); }
   uint32_t nextHttpCallId() {
     // TODO(PiotrSikora): re-add rollover protection (requires at least 1 billion callouts).
     return next_http_call_id_ += kCalloutIncrement;
@@ -284,6 +302,7 @@ protected:
   WasmCallVoid<5> on_http_call_response_;
 
   WasmCallVoid<4> on_redis_call_response_;
+  WasmCallVoid<4> on_pg_call_response_;
 
   WasmCallVoid<3> on_grpc_receive_;
   WasmCallVoid<3> on_grpc_close_;
@@ -304,8 +323,8 @@ protected:
           _f(on_downstream_connection_close) _f(on_upstream_connection_close) _f(on_request_body)  \
               _f(on_request_trailers) _f(on_request_metadata) _f(on_response_body)                 \
                   _f(on_response_trailers) _f(on_response_metadata) _f(on_http_call_response)      \
-                      _f(on_redis_call_response) _f(on_grpc_receive) _f(on_grpc_close)             \
-                          _f(on_grpc_receive_initial_metadata)                                     \
+                      _f(on_redis_call_response) _f(on_pg_call_response) _f(on_grpc_receive)       \
+                          _f(on_grpc_close) _f(on_grpc_receive_initial_metadata)                   \
                               _f(on_grpc_receive_trailing_metadata) _f(on_queue_ready) _f(on_done) \
                                   _f(on_log) _f(on_delete)
 
@@ -338,6 +357,8 @@ protected:
   uint32_t next_grpc_call_id_ = static_cast<uint32_t>(CalloutType::GrpcCall);
   uint32_t next_grpc_stream_id_ = static_cast<uint32_t>(CalloutType::GrpcStream);
   uint32_t next_redis_call_id_ = static_cast<uint32_t>(CalloutType::RedisCall);
+  uint32_t next_pg_call_id_ = static_cast<uint32_t>(CalloutType::PgCall);
+  std::unordered_set<uint32_t> active_pg_call_ids_;
 
   // Actions to be done after the call into the VM returns.
   std::deque<std::function<void()>> after_vm_call_actions_;

@@ -494,7 +494,8 @@ Word get_header_map_size(Word type, Word result_ptr) {
 
 // Buffer
 Word get_buffer_bytes(Word type, Word start, Word length, Word ptr_ptr, Word size_ptr) {
-  if (type > static_cast<uint64_t>(WasmBufferType::MAX)) {
+  if (type > static_cast<uint64_t>(WasmBufferType::MAX) &&
+      type != static_cast<uint64_t>(kPgCallResponseBuffer)) {
     return WasmResult::BadArgument;
   }
   auto *context = contextOrEffectiveContext();
@@ -525,7 +526,8 @@ Word get_buffer_bytes(Word type, Word start, Word length, Word ptr_ptr, Word siz
 }
 
 Word get_buffer_status(Word type, Word length_ptr, Word flags_ptr) {
-  if (type > static_cast<uint64_t>(WasmBufferType::MAX)) {
+  if (type > static_cast<uint64_t>(WasmBufferType::MAX) &&
+      type != static_cast<uint64_t>(kPgCallResponseBuffer)) {
     return WasmResult::BadArgument;
   }
   auto *context = contextOrEffectiveContext();
@@ -545,7 +547,9 @@ Word get_buffer_status(Word type, Word length_ptr, Word flags_ptr) {
 }
 
 Word set_buffer_bytes(Word type, Word start, Word length, Word data_ptr, Word data_size) {
-  if (type > static_cast<uint64_t>(WasmBufferType::MAX)) {
+  // PG results are only exposed for reading during their completion callback.
+  if (type > static_cast<uint64_t>(WasmBufferType::MAX) ||
+      type == static_cast<uint64_t>(kPgCallResponseBuffer)) {
     return WasmResult::BadArgument;
   }
   auto *context = contextOrEffectiveContext();
@@ -606,6 +610,33 @@ Word redis_call(Word service_ptr, Word service_size, Word query_ptr, Word query_
     return WasmResult::InvalidMemoryAccess;
   }
   auto result = context->redisCall(service.value(), query.value(), &token);
+  context->wasm()->setDatatype(token_ptr, token);
+  return result;
+}
+
+Word pg_init(Word service_ptr, Word service_size, Word config_ptr, Word config_size,
+             Word client_ptr) {
+  auto *context = contextOrEffectiveContext()->root_context();
+  auto service = context->wasmVm()->getMemory(service_ptr, service_size);
+  auto config = context->wasmVm()->getMemory(config_ptr, config_size);
+  uint32_t client = 0;
+  if (!service || !config || !context->wasm()->setDatatype(client_ptr, client)) {
+    return WasmResult::InvalidMemoryAccess;
+  }
+  auto result = context->pgInit(service.value(), config.value(), &client);
+  context->wasm()->setDatatype(client_ptr, client);
+  return result;
+}
+
+Word pg_call(Word client_id, Word request_ptr, Word request_size, Word timeout_ms, Word token_ptr) {
+  // Unlike Redis, retain the origin context so deletion cancels its PG requests.
+  auto *context = contextOrEffectiveContext();
+  auto request = context->wasmVm()->getMemory(request_ptr, request_size);
+  uint32_t token = 0;
+  if (!request || !context->wasm()->setDatatype(token_ptr, token)) {
+    return WasmResult::InvalidMemoryAccess;
+  }
+  auto result = context->pgCall(client_id.u64_, request.value(), timeout_ms.u64_, &token);
   context->wasm()->setDatatype(token_ptr, token);
   return result;
 }

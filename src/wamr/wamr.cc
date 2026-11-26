@@ -239,8 +239,8 @@ static const char *printValKind(wasm_valkind_t kind) {
     return "f32";
   case WASM_F64:
     return "f64";
-  case WASM_ANYREF:
-    return "anyref";
+  case 128: // Wasm C API externref: ANYREF before WAMR 2.2, EXTERNREF since 2.2.
+    return "externref";
   case WASM_FUNCREF:
     return "funcref";
   default:
